@@ -35,9 +35,7 @@ def mask_sensitive_data_dict(data: dict) -> dict:
     or that is exactly one of the sensitive exact keys
     """
     for key, value in data.items():
-        if key in settings.API_LOGGER_SENSITIVE_EXACT_KEYS or any(
-            sensitive_key in key for sensitive_key in settings.API_LOGGER_SENSITIVE_KEYS
-        ):
+        if is_sensitive_key(key):
             if isinstance(value, list):
                 data[key] = ["***FILTERED***" for item in data[key]]
             else:
@@ -47,12 +45,29 @@ def mask_sensitive_data_dict(data: dict) -> dict:
     return data
 
 
+def is_sensitive_key(key) -> bool:
+    """
+    Tells if a key name contains one of the sensitive keys or is exactly one of the sensitive exact keys
+    and is not one of the not sensitive keys (case-insensitive, "-" treated as "_")
+    """
+    key = str(key).lower().replace("-", "_")
+    if key in {allowed_key.lower() for allowed_key in settings.API_LOGGER_NOT_SENSITIVE_KEYS}:
+        return False
+    return key in {exact_key.lower() for exact_key in settings.API_LOGGER_SENSITIVE_EXACT_KEYS} or any(
+        sensitive_key.lower() in key for sensitive_key in settings.API_LOGGER_SENSITIVE_KEYS
+    )
+
+
 def mask_sensitive_headers(headers: dict) -> dict:
     """
-    Returns a copy of headers where the value of every sensitive header defined in settings is masked
+    Returns a copy of headers where the value of every sensitive header (configured, or whose name is a sensitive key)
+    is masked
     """
     sensitive_headers = {header.lower() for header in settings.API_LOGGER_SENSITIVE_HEADERS}
-    return {name: "***FILTERED***" if name.lower() in sensitive_headers else value for name, value in headers.items()}
+    return {
+        name: "***FILTERED***" if name.lower() in sensitive_headers or is_sensitive_key(name) else value
+        for name, value in headers.items()
+    }
 
 
 def hash_object(object) -> str:
