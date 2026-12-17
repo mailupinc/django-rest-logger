@@ -51,10 +51,14 @@ def is_sensitive_key(key) -> bool:
     and is not one of the not sensitive keys (case-insensitive, "-" treated as "_")
     """
     key = str(key).lower().replace("-", "_")
-    if key in {allowed_key.lower() for allowed_key in settings.API_LOGGER_NOT_SENSITIVE_KEYS}:
+    if key in {
+        allowed_key.lower().replace("-", "_") for allowed_key in settings.API_LOGGER_NOT_SENSITIVE_KEYS
+    }:
         return False
-    return key in {exact_key.lower() for exact_key in settings.API_LOGGER_SENSITIVE_EXACT_KEYS} or any(
-        sensitive_key.lower() in key for sensitive_key in settings.API_LOGGER_SENSITIVE_KEYS
+    return key in {
+        exact_key.lower().replace("-", "_") for exact_key in settings.API_LOGGER_SENSITIVE_EXACT_KEYS
+    } or any(
+        sensitive_key.lower().replace("-", "_") in key for sensitive_key in settings.API_LOGGER_SENSITIVE_KEYS
     )
 
 
