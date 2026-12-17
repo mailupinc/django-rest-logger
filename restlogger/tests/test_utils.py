@@ -127,10 +127,26 @@ def test_mask_sensitive_headers_from_settings():
     }
 
 
-def test_mask_sensitive_headers_leaves_not_configured_headers():
-    headers = {"Authorization": "Bearer a.jwt.token", "Host": "example.com"}
+def test_mask_sensitive_headers_leaves_not_sensitive_headers():
+    headers = {"Host": "example.com", "Content-Type": "application/json", "X-Keyboard-Layout": "it"}
 
     assert mask_sensitive_headers(headers) == headers
+
+
+def test_mask_sensitive_headers_common_defaults():
+    headers = {
+        "Authorization": "Bearer a.jwt.token",
+        "Cookie": "sessionid=abc",
+        "X-Api-Key": "a-key",
+        "X-Auth-Token": "a-token",
+        "X-CSRFToken": "a-csrf",
+        "X-Client-Secret": "a-secret",
+        "Host": "example.com",
+    }
+
+    assert mask_sensitive_headers(headers) == {
+        name: "example.com" if name == "Host" else "***FILTERED***" for name in headers
+    }
 
 
 @override_settings(API_LOGGER_SENSITIVE_HEADERS=("x-test-secret",))
@@ -161,3 +177,32 @@ def test_mask_sensitive_data_exact_keys_keep_substring_keys():
     masked_data = mask_sensitive_data(data)
 
     assert masked_data == {"code": "***FILTERED***", "new_password": "***FILTERED***"}
+
+
+def test_mask_sensitive_data_common_defaults():
+    data = {
+        "key": "kept",
+        "apiKey": "k",
+        "api_key": "k",
+        "Client-Secret": "s",
+        "access_token": "t",
+        "refreshToken": "t",
+        "Password": "p",
+        "passwd": "p",
+        "primary_key_name": "kept",
+        "monkey": "kept",
+        "username": "kept",
+        "token_type": "kept",
+        "Token-Type": "kept",
+    }
+
+    assert mask_sensitive_data(data) == {
+        key: "kept" if value == "kept" else "***FILTERED***" for key, value in data.items()
+    }
+
+
+@override_settings(API_LOGGER_NOT_SENSITIVE_KEYS=("token_count",))
+def test_mask_sensitive_data_not_sensitive_keys_from_settings():
+    data = {"token_count": 10, "access_token": "t"}
+
+    assert mask_sensitive_data(data) == {"token_count": 10, "access_token": "***FILTERED***"}
